@@ -63,8 +63,18 @@ class MessageService:
       try:
         # TODO a): trimite un mesaj prin care sa anunti ceilalti utilizatori ca esti online.
         # Ai grija ca acest mesaj sa expire dupa ce a stat pe queue 2 minute. Exchange: chat_online_user_exchange
-        pass
+        properties = pika.BasicProperties(
+          expiration='120000'
+        )
+        self.channel.basic_publish(
+          exchange='chat_online_user_exchange',
+          routing_key='',
+          body=body,
+          properties=properties
+        )
+        print(f"[INFO] Sent user-alive message for {username}")
       except Exception as e:
+        print(f"[ERROR] Failed to send user-alive message: {e}")
         self.open_connection()
       time.sleep(30)
 
@@ -76,8 +86,14 @@ class MessageService:
       # TODO c) trimite un mesaj direct catre queue-ul utilizatorului cu care conversezi.
       # Body-ul trebuie sa fie un string, iar clasa Message are o metoda sa te ajute sa faci conversia
       # Hint: cauta in breviar cum trebuie sa fie exchange-ul si routing_key-ul pentru a trimite direct catre queue
-      pass
+      self.channel.basic_publish(
+        exchange='',
+        routing_key=queue_name,
+        body=message.serialize()
+      )
+      print(f"[INFO] Message sent to {queue_name}")
     except Exception as e:
+      print(f"[ERROR] Failed to send message: {e}")
       self.open_connection()
 
   def listen_for_messages(self, queue_name):
@@ -94,3 +110,15 @@ class MessageService:
 
     # TODO b) Fiecare utilizator are un queue pentru el. Poti sa folosesti interfata sa vezi cum arata queue-urile.
     # Consuma mesajele pentru queue-ul atribuit tie si asigura-te ca le procesezi, iar apoi scoti de pe queue
+    self.channel.basic_consume(
+        queue=queue_name,
+        on_message_callback=callback,
+        auto_ack=True,
+        consumer_tag=queue_name
+    )
+    try:
+        print(f"[INFO] Start consuming messages for {queue_name}")
+        self.channel.start_consuming()
+    except Exception as e:
+        print(f"[ERROR] Error while consuming messages: {e}")
+        self.open_connection()
